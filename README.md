@@ -1,12 +1,14 @@
 # Predicción de Abandono de Clientes — Telco Customer Churn
 
-**MLY1101 Machine Learning · Caso A · Evaluación Parcial N°2**
+**MLY1101 Machine Learning · Caso A · Evaluación Parcial N°3**
 Instituto Profesional Duoc UC · Escuela de Informática y Telecomunicaciones · Sede Plaza Norte
 
 **Integrantes:** Abraham Alejandro Abanto Sánchez · Bastián Isaías Soto González · Andrés Vicente Silva Díaz
 **Docente:** Víctor Andrés Trigo Rojas
 
-Informe técnico del proyecto. Documenta el desarrollo completo, desde el problema de negocio hasta los modelos y su evaluación, y cómo reproducirlo. Cada resultado citado aquí sale de los notebooks de `notebooks/`.
+Informe técnico del proyecto. Documenta el desarrollo completo, desde el problema de negocio hasta la optimización, los ensambles y la selección del modelo final, y cómo reproducirlo. Cada resultado citado aquí sale de los notebooks de `notebooks/`.
+
+> **Novedades de la EP3:** optimización de hiperparámetros con tres estrategias comparadas (§8.1–8.3), seis técnicas de ensamble (§8.4–8.5), evaluación de la capacidad de generalización (§9.1), un criterio explícito de selección del modelo final (§9.2) y la evaluación final en test frente al modelo de la EP2 (§9.3–9.4). **Modelo final: Votación suave** (Regresión Logística + Random Forest + HistGradientBoosting).
 
 ---
 
@@ -18,11 +20,14 @@ Informe técnico del proyecto. Documenta el desarrollo completo, desde el proble
 4. [Descripción de las fuentes de datos](#4-descripción-de-las-fuentes-de-datos-utilizadas)
 5. [Preparación y análisis exploratorio de los datos (EDA)](#5-preparación-y-análisis-exploratorio-de-los-datos-eda)
 6. [Metodología utilizada (CRISP-DM)](#6-metodología-utilizada-crisp-dm)
-7. [Evaluación de sesgos, ética y privacidad](#7-evaluación-de-sesgos-ética-y-privacidad)
-8. [Conclusiones y recomendaciones](#8-conclusiones-y-recomendaciones)
-9. [Estructura del proyecto](#9-estructura-del-proyecto)
-10. [Cómo reproducir el proyecto](#10-cómo-reproducir-el-proyecto)
-11. [Referencias](#11-referencias)
+7. [Desarrollo de los modelos de aprendizaje automático](#7-desarrollo-de-los-modelos-de-aprendizaje-automático)
+8. [Optimización de hiperparámetros y técnicas de ensamble](#8-optimización-de-hiperparámetros-y-técnicas-de-ensamble)
+9. [Evaluación de resultados y selección del modelo final](#9-evaluación-de-resultados-y-selección-del-modelo-final)
+10. [Evaluación de sesgos, ética y privacidad](#10-evaluación-de-sesgos-ética-y-privacidad)
+11. [Conclusiones, limitaciones y recomendaciones](#11-conclusiones-limitaciones-y-recomendaciones)
+12. [Estructura del proyecto](#12-estructura-del-proyecto)
+13. [Cómo reproducir el proyecto](#13-cómo-reproducir-el-proyecto)
+14. [Referencias](#14-referencias)
 
 ---
 
@@ -40,7 +45,10 @@ Una empresa de telecomunicaciones que ofrece telefonía fija e Internet pierde c
 
 **Problema a resolver:** identificar, con los datos demográficos, de servicios y de facturación de cada cliente, **qué clientes tienen mayor probabilidad de abandonar**, para que el área comercial pase de una retención **reactiva** (actuar cuando el cliente ya pidió la baja) a una **proactiva** (contactarlo antes con una oferta adecuada a su perfil).
 
-**Alcance de esta entrega (EP2):** incluye todo lo de la EP1, corregido con la retroalimentación del docente (comprensión del negocio, EDA y preparación), más la construcción y comparación de **dos modelos supervisados** de clasificación, **una técnica no supervisada** de segmentación y la **evaluación** de resultados con métricas y KPIs de negocio.
+**Alcance acumulado:**
+- **EP1:** comprensión del negocio, EDA y preparación de los datos.
+- **EP2:** dos modelos supervisados (Regresión Logística y Random Forest), segmentación K-Means y evaluación con KPIs de negocio.
+- **EP3 (esta entrega):** optimización de hiperparámetros, técnicas de ensamble, evaluación de la capacidad de generalización y selección justificada de la solución óptima, comparada con el modelo de la EP2.
 
 ## 2. Objetivos del proyecto
 
@@ -54,17 +62,23 @@ Una empresa de telecomunicaciones que ofrece telefonía fija e Internet pierde c
 5. Aplicar una técnica no supervisada (K-Means) para descubrir segmentos de clientes útiles para diseñar campañas.
 6. Evaluar los modelos con métricas adecuadas a datos desbalanceados y traducirlas en KPIs y recomendaciones de negocio.
 7. Evaluar los sesgos, la ética y la privacidad del uso de los datos y del modelo.
+8. **(EP3)** Optimizar los hiperparámetros de cada modelo y demostrar cuánto mejoran frente a su configuración por defecto.
+9. **(EP3)** Implementar técnicas de ensamble (*bagging*, *boosting*, votación y *stacking*) y medir su aporte con pruebas estadísticas.
+10. **(EP3)** Evaluar la capacidad de generalización y seleccionar, con un criterio explícito, la solución que mejor cumple los objetivos del negocio.
 
 ## 3. Definición de KPIs que resolverán el problema de negocio
 
-| KPI | Definición | Resultado obtenido (conjunto de prueba) |
-|---|---|---|
-| **Tasa de churn (%)** | Clientes que abandonan / total de clientes. Mide el tamaño del problema. | 26,5% (1.869 de 7.043 clientes) |
-| **Recall (sensibilidad)** | De los clientes que efectivamente se van, % que el modelo detecta a tiempo. **KPI más crítico**: un abandono no detectado es un cliente perdido sin oportunidad de retención. Meta: ≥ 80%. | **78,9%** (295 de 374) |
-| **Precisión** | De los clientes marcados como riesgo, % que efectivamente se va. Controla el gasto en contactar a clientes que no se iban a ir. | 50,3% |
-| **Costo evitado (ingreso protegible)** | Ingreso mensual de los clientes que se van y que el modelo identifica, sobre el ingreso mensual total en riesgo. | **82,8%** (USD 22.542 de USD 27.215 mensuales) contactando al 41,7% de los clientes |
+| KPI | Definición | Modelo EP2 (test) | **Modelo final EP3 (test)** |
+|---|---|---|---|
+| **Tasa de churn (%)** | Clientes que abandonan / total de clientes. Mide el tamaño del problema. | 26,5% (1.869 de 7.043) | 26,5% |
+| **Recall (sensibilidad)** | De los clientes que efectivamente se van, % que el modelo detecta a tiempo. **KPI más crítico**: un abandono no detectado es un cliente perdido sin oportunidad de retención. Meta: ≥ 80%. | 78,9% (295 de 374) ✗ | **82,1% (307 de 374) ✓** |
+| **Precisión** | De los clientes marcados como riesgo, % que efectivamente se va. Controla el gasto en contactar a clientes que no se iban a ir. | 50,3% | **51,6%** |
+| **Costo evitado (ingreso protegible)** | Ingreso mensual de los clientes que se van y que el modelo identifica, sobre el ingreso mensual total en riesgo. | 82,8% (USD 22.542 de 27.215), contactando al 41,7% | **84,0% (USD 22.859 de 27.215)**, contactando al 42,2% |
+| **Beneficio neto anual** (EP3) | Ingreso retenido en 12 meses − costo de contactar, con supuestos explícitos (USD 10 por contacto, 20% de éxito; ver §9.4). | USD 48.231 | **USD 48.913** |
 
-Métricas técnicas de apoyo: F1 (equilibrio entre recall y precisión), ROC-AUC y PR-AUC (capacidad de ordenar a los clientes por riesgo, independiente del umbral).
+Métricas técnicas de apoyo:
+- **PR-AUC:** la métrica principal para comparar y optimizar modelos. Mide qué tan bien el modelo ordena a los clientes por riesgo, con foco en la clase minoritaria y sin depender del umbral.
+- **ROC-AUC y F1:** se reportan como complemento.
 
 ## 4. Descripción de las fuentes de datos utilizadas
 
@@ -105,7 +119,7 @@ Cita de IBM: *"a fictional telco company that provided home phone and Internet s
 
 | Herramienta | Uso en el proyecto |
 |---|---|
-| **Git / GitHub** | Control de versiones del repositorio del equipo. Cada integrante trabaja en su parte y sube sus cambios con *commits* identificados, y el historial deja registro de quién hizo qué. Repositorio: *https://github.com/Abraham1439/Telco_EP2* |
+| **Git / GitHub** | Control de versiones del repositorio del equipo. Cada integrante trabaja en su parte y sube sus cambios con *commits* identificados, y el historial deja registro de quién hizo qué. Repositorio: *https://github.com/Abraham1439/Telco (rama `EP3` para esta entrega)* |
 | **Jupyter Notebook** | Entorno reproducible: el código, los resultados y su explicación quedan juntos y cualquiera puede volver a ejecutarlos. |
 | **Python** (pandas, scikit-learn, SciPy, matplotlib) | Manipulación de datos, pruebas estadísticas, modelos y gráficos. |
 
@@ -211,18 +225,28 @@ Hay un gráfico por variable, con la tasa de churn de cada categoría, el númer
 
 ### 6.1 Fases
 
-| Fase CRISP-DM | Qué se hizo | Dónde |
-|---|---|---|
-| 1. Comprensión del negocio | Problema, objetivos y KPIs | §1–3 · notebook 1 §3 |
-| 2. Comprensión de los datos | Origen, antecedentes, calidad, consistencia, EDA con pruebas estadísticas, correlación adecuada y deciles | §4–5 · notebook 1 §2, §4, §5 |
-| 3. Preparación de los datos | Limpieza, codificación, eliminación de redundancias, escalado justificado, partición sin fuga y selección ética de variables | §5.7, §6.2 · notebook 1 §6 · notebook 2 §3 |
-| 4. Modelamiento | Línea base, Regresión Logística, Random Forest y K-Means | §6.2, §6.4 · notebook 2 §4, §5, §9 |
-| 5. Evaluación | Validación cruzada, test, umbral, KPI de negocio, interpretación y auditoría de sesgo | §6.3, §7 · notebook 2 §6–8 |
-| 6. Despliegue | Propuesta de puesta en producción y monitoreo | §6.5 |
+| Fase CRISP-DM | Qué se hizo | Entrega | Dónde |
+|---|---|---|---|
+| 1. Comprensión del negocio | Problema, objetivos y KPIs | EP1–EP2 | §1–3 · notebook 1 §3 |
+| 2. Comprensión de los datos | Origen, antecedentes, calidad, consistencia, EDA con pruebas estadísticas, correlación adecuada a cada tipo de variable y deciles | EP1–EP2 | §4–5 · notebook 1 |
+| 3. Preparación de los datos | Limpieza, codificación, eliminación de redundancias, escalado justificado, partición sin fuga y selección ética de variables | EP1–EP2 | §5.7 · notebook 1 §6 · notebook 2 §3 |
+| 4. Modelamiento | Modelos base (Regresión Logística, Random Forest) y K-Means; **optimización de 6 modelos y 2 ensambles heterogéneos** | EP2 + **EP3** | §7–8 · notebooks 2 y 3 |
+| 5. Evaluación | Validación cruzada, umbral y KPI de negocio; **validación cruzada repetida, pruebas estadísticas pareadas, curvas de aprendizaje, validación cruzada anidada, test con IC *bootstrap*, calibración y auditoría de sesgo** | EP2 + **EP3** | §9–10 · notebooks 2 y 3 |
+| 6. Despliegue | Propuesta de puesta en producción y monitoreo con el modelo final | EP2 + **EP3** | §9.7 |
 
-Detalle de modelamiento y evaluación en [`notebooks/02_Modelamiento_Churn.ipynb`](notebooks/02_Modelamiento_Churn.ipynb).
+### 6.2 Protocolo de evaluación (EP3)
 
-### 6.2 Modelamiento supervisado (clasificación)
+- **Mismos datos y misma partición** que la EP2: 80/20 estratificada con semilla 42 y las mismas 21 variables (sin `gender` ni `SeniorCitizen`).
+- **Búsqueda de hiperparámetros** con validación cruzada estratificada de 5 particiones (`cv_busqueda`), **solo sobre train**, maximizando el **PR-AUC**.
+  - Cambio respecto a la EP2: allí se optimizaba el F1 con umbral 0,5, pero después el umbral se ajustaba aparte. Es más coherente optimizar una métrica que no depende del umbral y fijar el umbral después con la regla de negocio.
+- **Comparación de modelos** con otra validación cruzada, de 5 particiones × 3 repeticiones (`cv_eval`, con otra semilla). Así los modelos no se evalúan en las mismas particiones donde se eligieron sus hiperparámetros, y los 15 resultados pareados permiten probar si una diferencia es real.
+- **El test se usa una sola vez**, al final, después de elegir el modelo y el umbral.
+
+## 7. Desarrollo de los modelos de aprendizaje automático
+
+Los modelos base y la segmentación se desarrollaron en la EP2 ([`notebooks/02_Modelamiento_Churn.ipynb`](notebooks/02_Modelamiento_Churn.ipynb)) y se mantienen como punto de partida de la EP3.
+
+### 7.1 Modelamiento supervisado (EP2)
 
 **Selección de variables.** Se probó con validación cruzada (solo train) si quitar `gender` y `SeniorCitizen` empeoraba los modelos. No los empeora: el F1 de la Regresión Logística se mantiene en 0,629 y el del Random Forest pasa de 0,635 a 0,633. Por eso se entrenó **sin** esas dos variables (21 predictoras), y se guardaron solo para auditar sesgos.
 
@@ -239,7 +263,9 @@ Detalle de modelamiento y evaluación en [`notebooks/02_Modelamiento_Churn.ipynb
 
 **Control del sobreajuste (Random Forest):** con `min_samples_leaf = 1` el F1 es 0,809 en train y 0,629 en validación (brecha de 0,18). Con `min_samples_leaf = 10` queda en 0,708 en train y 0,637 en validación (brecha de 0,07), y es la mejor configuración en validación.
 
-### 6.3 Evaluación
+### 7.2 Evaluación de los modelos base (EP2)
+
+> Resultado de la EP2, que se usa como **línea de referencia** para la EP3. La elección del modelo final se actualiza en §9.
 
 **Validación cruzada (5 particiones de train, media ± desviación):**
 
@@ -292,7 +318,7 @@ Detalle de modelamiento y evaluación en [`notebooks/02_Modelamiento_Churn.ipynb
 
 En el Random Forest las 5 variables más importantes por permutación son `tenure`, fibra óptica, contrato de dos años, `TotalCharges` y contrato de un año. Los dos modelos coinciden con el EDA y con los antecedentes.
 
-### 6.4 Modelamiento no supervisado: segmentación con K-Means
+### 7.3 Modelamiento no supervisado: segmentación con K-Means
 
 **Objetivo:** el modelo supervisado dice **a quién** contactar; la segmentación dice **qué oferta** darle según su perfil.
 
@@ -326,14 +352,207 @@ En el Random Forest las 5 variables más importantes por permutación son `tenur
 
 El riesgo medio que asigna el modelo supervisado a cada segmento (0,770 · 0,406 · 0,262 · 0,169) sigue el mismo orden que el churn real. Los dos enfoques son **coherentes** entre sí. Las acciones son propuestas y deben validarse con un piloto.
 
-### 6.5 Despliegue (propuesta)
+## 8. Optimización de hiperparámetros y técnicas de ensamble
 
-1. **Puntaje mensual:** cargar `models/modelo_regresion_logistica.joblib` y `models/segmentacion_kmeans.joblib`, que incluyen el escalado, y calificar a los clientes activos con los datos limpios del notebook 1.
-2. **Lista para el CRM:** clientes con probabilidad ≥ 0,50 (`models/config_modelo_final.json`), ordenados por riesgo y con su segmento y la oferta sugerida.
-3. **Piloto A/B:** un grupo contactado y un grupo de control, para medir el éxito real y el ingreso retenido. También sirve para comparar la Regresión Logística con el Random Forest.
-4. **Monitoreo:** recall y precisión mensuales con los abandonos reales, *drift* de las variables, reentrenamiento trimestral y auditoría de sesgo en cada reentrenamiento.
+Detalle completo, con código y salidas, en [`notebooks/03_Optimizacion_Ensambles_Churn.ipynb`](notebooks/03_Optimizacion_Ensambles_Churn.ipynb).
 
-## 7. Evaluación de sesgos, ética y privacidad
+### 8.1 Modelos y espacios de búsqueda
+
+| Modelo | Hiperparámetros buscados | Estrategia | Mejor configuración |
+|---|---|---|---|
+| Regresión Logística | `C` ∈ 10⁻³…10² (11 valores, escala log), `penalty` ∈ {l1, l2} | Grid | `C = 10`, `l2` |
+| Árbol de decisión | `max_depth` ∈ {3…10, None}, `min_samples_leaf` ∈ {1, 5, 10, 20, 50} | Grid | profundidad 8, hojas de 50 |
+| Random Forest | `max_depth`, `min_samples_leaf`, `max_features`, `class_weight` (300 árboles) | Random (20) | profundidad 10, hojas de 20, `max_features = 0,7` |
+| Bagging de árboles | `min_samples_leaf` del árbol base, `max_samples` (200 árboles) | Grid | hojas de 10, 50% de los datos por árbol |
+| HistGradientBoosting | `learning_rate`, `max_iter`, `max_leaf_nodes`, `min_samples_leaf`, `l2_regularization` | Grid / Random / Halving | `learning_rate = 0,1`, 100 árboles de 8 hojas, hojas de 80 |
+| AdaBoost | `n_estimators`, `learning_rate`, profundidad del árbol base | Grid | 300 tocones (profundidad 1), `learning_rate = 1` |
+
+Todos usan `class_weight="balanced"` (como en la EP2), salvo AdaBoost, que no lo admite; su desbalance se corrige con el umbral.
+
+**Patrón común:** en todos los modelos ganan las configuraciones **regularizadas** (hojas grandes, árboles poco profundos, pocas iteraciones). Los datos tienen una estructura simple, dominada por pocas variables fuertes.
+
+### 8.2 Comparación de estrategias de búsqueda
+
+Las tres estrategias se compararon con el mismo espacio, usando HistGradientBoosting, que es el modelo con más hiperparámetros.
+
+![Estrategias de búsqueda](images/g14_estrategias_busqueda.png)
+
+| Estrategia | Combinaciones | Tiempo* | Mejor PR-AUC |
+|---|---|---|---|
+| GridSearchCV | 32 (todas las de la grilla) | 36 s | **0,6629** |
+| RandomizedSearchCV | 32 (al azar desde distribuciones continuas) | 58 s | 0,6614 |
+| HalvingRandomSearchCV | 96 iniciales (139 en todas las rondas) | 111 s | 0,6591 |
+
+\*En un computador de 2 núcleos; lo que importa es la proporción entre estrategias.
+
+- Los tres resultados son **equivalentes**: la diferencia máxima (0,004) es menor que la variación entre particiones (≈ 0,02).
+- Con un espacio chico, la grilla es suficiente y la más rápida.
+- La búsqueda aleatoria escala mejor cuando hay muchos hiperparámetros.
+- *Halving* conviene con datos grandes o modelos caros, que no es el caso con 5.634 clientes.
+
+### 8.3 Curvas de validación y mejora por optimización
+
+![Curvas de validación](images/g15_curvas_validacion.png)
+
+- **Regresión Logística:** train y validación van casi juntas (brecha < 0,01). No sobreajusta, y su límite es la forma lineal.
+- **Random Forest:** con hojas de 1 cliente memoriza (PR-AUC 0,92 en train frente a 0,654 en validación). La validación llega a su máximo con hojas de 20 clientes (0,667).
+- **HistGradientBoosting:** el sobreajuste típico del *boosting*. Más allá de 100 árboles, train sigue subiendo y la validación cae.
+
+![Defecto vs optimizado](images/g16_defecto_vs_optimizado.png)
+
+| Modelo | PR-AUC por defecto | PR-AUC optimizado | Mejora | p (t corregida) | Brecha train-val (defecto → optimizado) |
+|---|---|---|---|---|---|
+| Árbol de decisión | 0,386 | 0,621 | **+0,235** | < 0,001 | 0,61 → 0,06 |
+| Bagging de árboles | 0,558 | 0,662 | **+0,103** | < 0,001 | 0,44 → 0,11 |
+| Random Forest | 0,611 | 0,663 | **+0,052** | < 0,001 | 0,39 → 0,09 |
+| AdaBoost | 0,649 | 0,663 | **+0,014** | 0,016 | 0,01 → 0,01 |
+| HistGradientBoosting | 0,650 | 0,661 | +0,012 | 0,13 | 0,21 → 0,06 |
+| Regresión Logística | 0,660 | 0,661 | +0,001 | 0,29 | 0,005 → 0,005 |
+
+La optimización es decisiva en los modelos de árboles, porque **controla el sobreajuste**. En la Regresión Logística casi no cambia nada.
+
+### 8.4 Técnicas de ensamble implementadas
+
+| Familia | Idea | Error que reduce | Implementación |
+|---|---|---|---|
+| ***Bagging*** | Muchos modelos en paralelo, cada uno con una muestra *bootstrap* distinta, y se promedian | Varianza | `BaggingClassifier`, `RandomForestClassifier` |
+| ***Boosting*** | Modelos en secuencia, cada uno corrige los errores del anterior | Sesgo | `HistGradientBoostingClassifier`, `AdaBoostClassifier` |
+| **Votación suave** | Promedio de las probabilidades de modelos de distinta familia | Errores no correlacionados | `VotingClassifier` (Reg. Logística + Random Forest + HGB) |
+| ***Stacking*** | Una Regresión Logística (meta-modelo) aprende cuánto confiar en cada modelo, a partir de sus probabilidades fuera de muestra | Errores no correlacionados | `StackingClassifier` (mismos 3 modelos base) |
+
+![Bagging](images/g17_bagging_n_arboles.png)
+
+**Bagging:**
+- Con solo 5 árboles, el Random Forest y el Bagging ya superan al mejor árbol individual optimizado (0,621).
+- Desde unos 25–50 árboles el PR-AUC se estabiliza en ≈ 0,665. Agregar árboles no sobreajusta, solo estabiliza el promedio.
+
+**Votación y stacking:**
+- Los tres modelos base coinciden mucho: la correlación entre sus probabilidades va de 0,95 a 0,98.
+- Aun así se equivocan en clientes distintos: de los 1.495 clientes de train que se van, 170 son detectados solo por uno o dos de ellos.
+- El meta-modelo del *stacking* pesa casi igual la Regresión Logística (2,35) y el Random Forest (2,48), y poco a HGB (0,48). El aporte viene de **combinar un modelo lineal con uno de árboles**.
+
+### 8.5 Comparación de todos los modelos (validación cruzada repetida 5×3)
+
+![Comparación de ensambles](images/g18_comparacion_ensambles.png)
+
+| Modelo | Tipo | PR-AUC | ROC-AUC | Desv. PR-AUC | Brecha train-val | Tiempo (15 ajustes) |
+|---|---|---|---|---|---|---|
+| Stacking | Ensamble heterogéneo | **0,6706** | 0,850 | 0,027 | 0,055 | 84 s |
+| **Votación suave** | Ensamble heterogéneo | **0,6696** | 0,849 | 0,027 | 0,058 | 19 s |
+| AdaBoost | *Boosting* | 0,6628 | 0,847 | 0,027 | 0,015 | 11 s |
+| Random Forest | *Bagging* | 0,6628 | 0,845 | 0,029 | 0,092 | 17 s |
+| Bagging de árboles | *Bagging* | 0,6615 | 0,843 | 0,027 | 0,113 | 13 s |
+| HistGradientBoosting | *Boosting* | 0,6614 | 0,845 | 0,026 | 0,059 | 3 s |
+| Regresión Logística | Individual | 0,6607 | 0,846 | 0,023 | 0,005 | 1 s |
+| Árbol de decisión | Individual | 0,6208 | 0,833 | 0,028 | 0,061 | 1 s |
+
+**Aporte de los ensambles:**
+- **De una sola familia:** todos superan ampliamente al árbol individual (+0,04 de PR-AUC), pero quedan empatados con la Regresión Logística (p > 0,8).
+- **Heterogéneos (votación y *stacking*):** son los únicos que mejoran sobre todos los demás. Suman +0,009 y +0,010 frente a la Regresión Logística y le ganan en **12 de 15 particiones**.
+- La prueba t frecuentista corregida (Nadeau y Bengio, 2003) no llega a la significancia (p = 0,25 y 0,18). Es una prueba conservadora con particiones solapadas. Por eso la selección (§9.2) usa una comparación bayesiana, que dice **qué tan probable** es la mejora.
+
+## 9. Evaluación de resultados y selección del modelo final
+
+### 9.1 Capacidad de generalización
+
+![Curvas de aprendizaje](images/g19_curvas_aprendizaje.png)
+
+| Evidencia | Resultado |
+|---|---|
+| **Brecha train–validación** (PR-AUC) | 0,058 en el modelo final (votación). Es menor que la del Random Forest (0,092) y la del Bagging (0,113), y en ningún modelo optimizado supera 0,12 |
+| **Curvas de aprendizaje** | La Regresión Logística se estanca en ≈ 0,66 desde unos 1.000 clientes (sesgo alto, más datos no la mejoran). Los ensambles siguen mejorando al final de la curva (la votación pasa de 0,640 a 0,671), así que se beneficiarían de más historia |
+| **Validación cruzada anidada** | Regresión Logística 0,6622 ± 0,027 y HGB 0,6620 ± 0,025, prácticamente iguales al `best_score_` de la búsqueda (diferencia ≤ 0,002). La búsqueda **no infló** las estimaciones |
+| **Validación frente a test** | El modelo final baja de 0,670 (validación) a 0,658 (test). Casi todos los modelos bajan entre 0,01 y 0,03, así que este test es algo más difícil que el promedio de las particiones |
+| **Estabilidad** | Desviación del PR-AUC entre particiones de 0,023 a 0,029 en todos los modelos |
+
+### 9.2 Criterio de selección y elección del modelo final
+
+La EP2 terminó en un empate técnico decidido con una regla binaria. Para la EP3 se usa la **prueba t bayesiana correlacionada** (Benavoli et al., 2017), que entrega tres probabilidades: que un modelo sea mejor, que sean equivalentes o que sea peor. "Equivalentes" significa que la diferencia de PR-AUC queda dentro de ±0,005 (la región de equivalencia práctica o ROPE, ≈ 0,75% del PR-AUC).
+
+1. Se parte del modelo con **mayor PR-AUC** en la validación cruzada repetida.
+2. El modelo complejo se mantiene **solo si "es mejor" es lo más probable frente a cada modelo más simple**. Si no, se baja al más simple y se repite. El orden de simplicidad es: Regresión Logística < Árbol < modelos de una familia < Votación < Stacking.
+3. **Verificación de negocio:** el modelo debe alcanzar un recall ≥ 80% con predicciones fuera de muestra.
+
+![Selección](images/g20_seleccion_modelo.png)
+
+**Resultado:**
+- El *stacking* y la votación son **equivalentes** (probabilidad 1,00), así que la complejidad extra del *stacking* no se justifica.
+- La **votación suave** es mejor que cada alternativa más simple:
+  - **70%** de probabilidad frente a la Regresión Logística, con solo **4%** de que sea peor.
+  - Entre 63% y 79% frente a los ensambles de una familia.
+- En la verificación de negocio alcanza un recall fuera de muestra de 0,811, contactando al 41,4% de los clientes. Umbral elegido: **0,49**, con la misma regla de la EP2 (el más alto que detecta ≥ 80% de los que se van, sin usar test).
+
+**Análisis de sensibilidad:** con una ROPE de 0,0025 o 0,005 se elige la votación. Con 0,01 se elegiría la Regresión Logística. Se mantiene 0,005 por tres razones:
+- El riesgo de que la votación sea peor es bajo (4%).
+- El costo de la complejidad es mínimo: se entrena en segundos y se calcula una vez al mes.
+- No se pierde la explicación del modelo: la Regresión Logística sigue dentro del ensamble.
+
+### 9.3 Evaluación final en test y comparación con el modelo de la EP2
+
+![Final vs EP2](images/g21_final_vs_ep2_test.png)
+
+| Modelo (test, umbral propio) | PR-AUC | ROC-AUC | Recall | Precisión | F1 | Contactados |
+|---|---|---|---|---|---|---|
+| Modelo EP2 (Reg. Logística, umbral 0,50) | 0,634 | 0,841 | 0,789 | 0,503 | 0,614 | 587 |
+| **Votación suave (umbral 0,49)** | **0,658** | **0,847** | **0,821** | **0,516** | **0,634** | 595 |
+
+**Intervalos de confianza 95%** (*bootstrap* pareado, 2.000 remuestreos del test):
+
+| Métrica | Votación suave | Modelo EP2 | Diferencia | % de remuestreos en que la votación es mejor |
+|---|---|---|---|---|
+| PR-AUC | 0,657 [0,604 – 0,706] | 0,634 [0,577 – 0,685] | **+0,024 [+0,006 – +0,041]** | 99,7% |
+| Recall | 0,821 [0,779 – 0,858] | 0,788 [0,744 – 0,828] | **+0,032 [+0,008 – +0,057]** | 99,5% |
+| Precisión | 0,515 [0,475 – 0,555] | 0,502 [0,462 – 0,543] | +0,013 [−0,001 – +0,027] | 96,8% |
+| Beneficio neto 20% | USD 48.800 | USD 48.120 | +USD 679 [−347 – +1.710] | 90,4% |
+
+- **Matrices de confusión:** la votación detecta **12 abandonos más** (307 contra 295), con 4 falsas alarmas menos y solo 8 contactos más.
+- **Calibración:** los dos modelos **sobreestiman** el riesgo por usar `class_weight="balanced"` (Brier 0,163 contra 0,169). Esto no afecta el orden de los clientes ni el umbral. Si se quisiera usar la probabilidad como un valor literal, habría que calibrarla (`CalibratedClassifierCV`).
+- **Todos los ensambles** superan a las Regresiones Logísticas en test (PR-AUC 0,650 a 0,662, contra 0,630 a 0,634). HGB tuvo el mejor PR-AUC en test, pero la elección **no se cambia** con el test.
+
+### 9.4 KPIs de negocio del modelo final (test)
+
+| KPI | Modelo EP2 | **Votación suave (EP3)** |
+|---|---|---|
+| Recall (meta ≥ 80%) | 78,9% ✗ | **82,1% ✓** |
+| Precisión | 50,3% | 51,6% |
+| Clientes a contactar | 587 de 1.409 (41,7%) | 595 de 1.409 (42,2%) |
+| Ingreso mensual en riesgo identificado | 82,8% (USD 22.542) | **84,0% (USD 22.859)** |
+| Beneficio neto anual, éxito 10% / 20% / 30% | USD 21.180 / 48.231 / 75.281 | **USD 21.481 / 48.913 / 76.344** |
+| Lift del 10% de mayor riesgo | ×2,80 | ×2,88 |
+
+Supuestos del beneficio, que no vienen del dataset: USD 10 por contacto y 12 meses de permanencia de un cliente retenido. Escalado a la base completa (7.043 clientes), el modelo final aporta unos **USD 3.400 más al año** que el de la EP2, en el escenario de 20% de éxito.
+
+### 9.5 Interpretación del modelo final
+
+![Importancia](images/g22_importancia_final.png)
+
+- La importancia por permutación del modelo final y la del modelo de la EP2 tienen una correlación de Spearman de **0,82**. Sus 5 variables principales son `tenure`, fibra óptica, contrato de dos años, contrato de un año y "sin internet".
+- La votación depende menos de `tenure` y más de la **fibra óptica** y del **contrato**. También recupera información de `MonthlyCharges`, que la penalización l1 de la EP2 había descartado, lo que calza con la interacción entre el cargo mensual y el contrato vista en los deciles.
+- La explicación por *odds ratio* de §7.1 sigue siendo válida para el área comercial.
+
+### 9.6 Desempeño por segmento (K-Means de la EP2)
+
+| Segmento | Clientes (test) | Churn real | % a contactar | Recall | % de los contactos |
+|---|---|---|---|---|---|
+| 0 · Nuevos en fibra sin contrato | 392 | 54,6% | 95,7% | **98,1%** | **63,0%** |
+| 3 · DSL intermedio | 341 | 24,9% | 36,1% | 70,6% | 20,7% |
+| 1 · Leales premium | 355 | 13,0% | 17,2% | 47,8% | 10,3% |
+| 2 · Solo telefonía | 321 | 9,0% | 11,2% | 51,7% | 6,1% |
+
+El modelo concentra los contactos donde está el problema. En los segmentos de bajo churn su recall es menor, y ahí conviene la acción por segmento (fidelización, o venta de internet en el segmento de solo telefonía).
+
+### 9.7 Despliegue (propuesta actualizada)
+
+1. **Puntaje mensual:** cargar `models/modelo_final_ep3.joblib` (incluye el escalado y los 3 modelos base) y calificar a los clientes activos con los datos limpios del notebook 1.
+2. **Lista para el CRM:** clientes con probabilidad ≥ 0,49 (`models/config_modelo_final_ep3.json`), ordenados por riesgo y con su segmento (`models/segmentacion_kmeans.joblib`) y la oferta sugerida.
+3. **Piloto A/B:** grupo contactado frente a grupo de control, para medir la tasa de éxito real. El modelo de la EP2 sirve como comparación.
+4. **Monitoreo:**
+   - Recall y precisión mensuales con los abandonos reales.
+   - *Drift* de las variables.
+   - Reentrenamiento trimestral, repitiendo la búsqueda de hiperparámetros, que la validación cruzada anidada mostró que es estable.
+   - Auditoría de sesgo por género y edad en cada reentrenamiento.
+
+## 10. Evaluación de sesgos, ética y privacidad
 
 **Privacidad**
 - El dataset no tiene identificadores directos (nombre, RUT, dirección, teléfono). `customerID` es un código sin significado, y los datos son **ficticios**.
@@ -358,31 +577,55 @@ El riesgo medio que asigna el modelo supervisado a cada segmento (0,770 · 0,406
 **Uso responsable**
 - El modelo apoya la decisión de **ofrecer beneficios** de retención. No debe usarse para perjudicar a clientes, por ejemplo subiendo precios a quienes se predice que no se irán o negando servicios.
 
-## 8. Conclusiones y recomendaciones
+**Actualización EP3 (modelo final, test)**
+- **Género:**
+  - El modelo marca como riesgo a 42,9% de los hombres y 41,5% de las mujeres.
+  - El recall mejora en ambos grupos frente a la EP2 (0,845 y 0,798), pero la brecha entre ellos sube de 1,4 a 4,7 puntos, unos 9 clientes de cerca de 190 abandonos por grupo.
+  - Con este tamaño de muestra no es concluyente, pero queda como punto a **monitorear** en el piloto.
+- **Edad:**
+  - Se repite el patrón de la EP2: el modelo marca al 67,1% de los adultos mayores frente al 37,6% del resto, coherente con su churn real (44,1% frente a 23,3%).
+  - El recall mejora en ambos grupos (0,939 y 0,779).
+  - Como la acción es ofrecer un beneficio, no perjudica al cliente.
+- **Ensambles y explicabilidad:** un ensamble es menos transparente que una Regresión Logística. Se mitiga con la importancia por permutación (§9.5), con la Regresión Logística dentro del ensamble y con la regla de que el modelo solo **recomienda** contactar: la decisión final y la oferta las define el área comercial.
+
+## 11. Conclusiones, limitaciones y recomendaciones
 
 **Conclusiones**
-- **Calidad de los datos:** es buena. El único problema fue `TotalCharges` (11 blancos), no hay valores atípicos y las columnas son 100% consistentes entre sí.
-- **Factores de riesgo**, respaldados con métricas: contrato mes a mes, poca antigüedad, fibra óptica, cheque electrónico y no tener seguridad online ni soporte técnico. El cargo mensual sube el riesgo **solo** cuando va con contrato mes a mes.
-- **Modelos supervisados:** la Regresión Logística y el Random Forest empatan técnicamente. Se eligió la **Regresión Logística** por ser interpretable: detecta el **78,9%** de los abandonos e identifica el **82,8% del ingreso en riesgo** contactando al 41,7% de la base.
-- **Segmentación:** K-Means encontró 4 perfiles. El segmento **"nuevos en fibra sin contrato"** concentra el **57,9% de los abandonos**.
-- **Ética:** excluir género y edad no costó desempeño. El modelo trata igual a hombres y mujeres.
+- **Datos y factores de riesgo (EP1–EP2):**
+  - La calidad de los datos es buena.
+  - Los factores de riesgo son el contrato mes a mes, la poca antigüedad, la fibra óptica, el pago con cheque electrónico y no tener seguridad online ni soporte técnico.
+  - El cargo mensual sube el riesgo solo cuando va con contrato mes a mes.
+- **Optimización (EP3):** es decisiva en los modelos de árboles (+0,05 a +0,24 de PR-AUC al controlar el sobreajuste) e irrelevante en la Regresión Logística. Las tres estrategias de búsqueda llegan al mismo resultado; con un espacio chico, la grilla es la más eficiente.
+- **Ensambles (EP3):**
+  - Cada ensamble de una sola familia supera al árbol individual, pero empata con la Regresión Logística.
+  - El aporte real viene de **combinar familias distintas** (lineal + *bagging* + *boosting*): la votación y el *stacking* son los mejores modelos.
+  - El *stacking* no mejora a la votación y cuesta 4,4 veces más.
+- **Generalización (EP3):** el modelo final tiene una brecha moderada entre train y validación (0,058). La validación cruzada anidada confirma que la búsqueda no infló las estimaciones, y en test mantiene un desempeño cercano al de validación.
+- **Solución óptima (EP3):** la **votación suave**, elegida con un criterio explícito y con análisis de sensibilidad.
+  - En test detecta al **82,1%** de los abandonos, **cumpliendo la meta del 80%** que el modelo de la EP2 no alcanzaba (78,9%).
+  - Identifica el **84,0%** del ingreso en riesgo contactando al 42% de la base.
+  - Su mejora sobre la EP2 tiene intervalos de confianza que excluyen el cero (PR-AUC +0,024; recall +3,2 puntos).
+- **Segmentación:** el segmento "nuevos en fibra sin contrato" concentra el 63% de los contactos del modelo final, y ahí el modelo detecta al 98% de los abandonos.
 
 **Recomendaciones de negocio**
-1. **Pasar a contrato anual** a los clientes mes a mes de alto riesgo (OR 0,48 un año; 0,23 dos años).
-2. **Actuar en los primeros meses:** en el primer decil de antigüedad (0–2 meses) abandona el 61%. Conviene un *onboarding* para clientes nuevos de fibra.
-3. **Incluir seguridad online y soporte técnico** en las ofertas (OR 0,66 y 0,70) y **promover el pago automático** en lugar del cheque electrónico.
-4. **Investigar la experiencia del servicio de fibra óptica** (OR 2,23), para saber si el problema es el precio o la calidad.
-5. **Priorizar por decil de riesgo y personalizar la oferta por segmento**, validándolo con un **piloto A/B** antes de escalar.
+1. **Implementar la votación suave** para el puntaje mensual (umbral 0,49), validándola con un **piloto A/B** contra el modelo de la EP2.
+2. **Pasar a contrato anual** a los clientes mes a mes de alto riesgo, que es la palanca más fuerte (OR 0,48 para un año y 0,23 para dos años).
+3. **Actuar en los primeros meses:** el 61% de los clientes con 0 a 2 meses abandona. Conviene un *onboarding* para clientes nuevos de fibra.
+4. **Incluir seguridad online y soporte técnico** en las ofertas y **promover el pago automático**.
+5. **Investigar la experiencia del servicio de fibra óptica**, que es la segunda variable más importante del modelo final.
+6. **En los segmentos de bajo churn**, aplicar acciones por segmento en vez de depender del puntaje individual.
+7. **Reunir más historia de clientes:** los ensambles siguen mejorando con más datos.
 
 **Limitaciones**
-- Los datos son ficticios, de un solo trimestre y de otro país.
-- No hay variables de calidad del servicio ni de contactos con atención al cliente
-- La tasa de éxito de las campañas es un supuesto.
+- La mejora del ensamble es **pequeña** (≈ 0,01 de PR-AUC en validación y 0,024 en test). Con una exigencia de relevancia mayor (ROPE de 0,01), la Regresión Logística sería suficiente.
+- Las probabilidades están sobreestimadas por el balanceo de clases. Sirven para ordenar a los clientes, pero no como probabilidades literales sin calibrarlas antes.
+- Los supuestos del beneficio (costo del contacto, tasa de éxito y permanencia) no vienen de los datos.
+- Los datos son ficticios, de un solo trimestre y de otro país, y no tienen variables de calidad del servicio ni de contactos con atención al cliente.
 
-## 9. Estructura del proyecto
+## 12. Estructura del proyecto
 
 ```
-Telco_EP2/
+Telco/
 ├── README.md                              Informe técnico (este documento)
 ├── requirements.txt                       Librerías necesarias para ejecutar el proyecto
 ├── .gitignore                             Archivos que no se versionan
@@ -390,59 +633,67 @@ Telco_EP2/
 │   ├── Telco_Customer_Churn_Dataset.csv   Dataset original (IBM / Kaggle), 7.043 × 21
 │   └── telco_churn_limpio.csv             Dataset limpio y codificado (lo genera el notebook 1)
 ├── notebooks/
-│   ├── 01_EDA_Preparacion_Churn.ipynb     Origen de datos, calidad, EDA, preparación y ética
-│   └── 02_Modelamiento_Churn.ipynb        Modelos supervisados, K-Means, evaluación, sesgo y despliegue
-├── models/                                (lo genera el notebook 2)
-│   ├── modelo_regresion_logistica.joblib  Modelo final (Pipeline con escalado incluido)
-│   ├── modelo_random_forest.joblib        Modelo alternativo
+│   ├── 01_EDA_Preparacion_Churn.ipynb     Origen de datos, calidad, EDA, preparación y ética (EP1-EP2)
+│   ├── 02_Modelamiento_Churn.ipynb        Modelos base, K-Means, evaluación y sesgo (EP2)
+│   └── 03_Optimizacion_Ensambles_Churn.ipynb  Optimización, ensambles, generalización y selección (EP3)
+├── models/
+│   ├── modelo_final_ep3.joblib            ★ Modelo final EP3: votación suave (Pipeline con escalado)
+│   ├── config_modelo_final_ep3.json       ★ Modelo, umbral, hiperparámetros, supuestos y variables
+│   ├── metricas_cv_ep3.csv                Métricas de los 8 modelos en validación cruzada 5×3
+│   ├── metricas_test_ep3.csv              Métricas de todos los modelos en test
+│   ├── busqueda_hiperparametros_ep3.csv   Todas las combinaciones probadas en las búsquedas
+│   ├── modelo_regresion_logistica.joblib  Modelo de la EP2 (referencia)
+│   ├── modelo_random_forest.joblib        Modelo alternativo de la EP2
 │   ├── segmentacion_kmeans.joblib         Segmentación (Pipeline con escalado incluido)
-│   ├── config_modelo_final.json           Modelo elegido, umbral y variables
-│   ├── metricas_test.csv                  Métricas en el conjunto de prueba
+│   ├── config_modelo_final.json           Configuración del modelo de la EP2
+│   ├── metricas_test.csv                  Métricas de test de la EP2
 │   └── perfil_segmentos.csv               Perfil de cada segmento
 └── images/                                Gráficos generados por los notebooks
     ├── g1 … g5, forma_distribuciones, escalado_antes_despues   (notebook 1)
-    └── g6 … g13                                                 (notebook 2)
+    ├── g6 … g13                                                 (notebook 2)
+    └── g14 … g22                                                (notebook 3)
 ```
 
-## 10. Cómo reproducir el proyecto
+## 13. Cómo reproducir el proyecto
 
 Requisitos: Python 3.11 o superior.
 
 ```bash
-# 1. Clonar el repositorio y entrar a la carpeta
-git clone https://github.com/Abraham1439/Telco_EP2
-cd Telco_EP2
+# 1. Clonar el repositorio, cambiar a la rama de la EP3 y entrar a la carpeta
+git clone https://github.com/Abraham1439/Telco
+cd Telco
+git checkout EP3
 
 # 2. (Recomendado) crear un entorno virtual
 python -m venv .venv
-source .venv/bin/activate          
-En Windows: .venv\Scripts\activate
+source .venv/bin/activate          # En Windows: .venv\Scripts\activate
 
 # 3. Instalar dependencias
 pip install -r requirements.txt
 
-# 4. Ejecutar los notebooks EN ORDEN (el 2 usa el archivo que genera el 1)
+# 4. Ejecutar los notebooks EN ORDEN (el 2 usa lo que genera el 1, y el 3 usa lo que generan el 1 y el 2)
 cd notebooks
 jupyter notebook
-#   abrir 01_EDA_Preparacion_Churn.ipynb  -> Kernel > Restart & Run All
-#   abrir 02_Modelamiento_Churn.ipynb     -> Kernel > Restart & Run All
+#   01_EDA_Preparacion_Churn.ipynb           -> Kernel > Restart & Run All
+#   02_Modelamiento_Churn.ipynb              -> Kernel > Restart & Run All
+#   03_Optimizacion_Ensambles_Churn.ipynb    -> Kernel > Restart & Run All
 ```
 
-Para ejecutar los dos notebooks sin abrir Jupyter:
+Para ejecutar los notebooks sin abrir Jupyter:
 
 ```bash
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace 01_EDA_Preparacion_Churn.ipynb
 jupyter nbconvert --to notebook --execute --inplace 02_Modelamiento_Churn.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 03_Optimizacion_Ensambles_Churn.ipynb
 ```
 
 - Los notebooks usan rutas relativas (`../data`, `../images`, `../models`), así que deben ejecutarse desde la carpeta `notebooks/`.
-- Todos los procesos aleatorios usan la semilla `RANDOM_STATE = 42`.
-- El notebook 2 tarda unos 4 minutos por la búsqueda de hiperparámetros del Random Forest.
-- Los resultados de este informe se obtuvieron con Python 3.13, pandas 3.0.5, NumPy 2.5.3, scikit-learn 1.9.1, SciPy 1.18.1 y matplotlib 3.11.2. Se verificó que con las versiones mínimas de `requirements.txt` los resultados son idénticos.
-- `scikit-learn` está fijado en 1.9.1 porque con otra versión el Random Forest puede dar resultados levemente distintos. La Regresión Logística, el umbral y los segmentos no cambian.
+- Todos los procesos aleatorios usan semillas fijas (`RANDOM_STATE = 42`; la validación cruzada de comparación usa la semilla 2026).
+- **Tiempos:** el notebook 2 tarda unos 4 minutos. El notebook 3 tarda unos **15 minutos en un computador de 2 núcleos** (menos con más núcleos, porque usa `n_jobs=-1`), por las búsquedas de hiperparámetros, el *stacking* y la validación cruzada anidada.
+- Los resultados de este informe se obtuvieron con Python 3.13, pandas 3.0.5, NumPy 2.5.3, scikit-learn 1.9.1, SciPy 1.18.1 y matplotlib 3.11.2. `scikit-learn` está fijado en 1.9.1 porque con otra versión los modelos de árboles pueden dar resultados levemente distintos.
 
-## 11. Referencias
+## 14. Referencias
 
 - IBM Samples Team (2019). *Telco customer churn (11.1.3+)*. IBM Community, Cognos Analytics. https://community.ibm.com/community/user/businessanalytics/blogs/steven-macko/2019/07/11/telco-customer-churn-1113
 - BlastChar. *Telco Customer Churn* [dataset]. Kaggle. https://www.kaggle.com/datasets/blastchar/telco-customer-churn
@@ -451,3 +702,10 @@ jupyter nbconvert --to notebook --execute --inplace 02_Modelamiento_Churn.ipynb
 - Wanda, R. K. (2024). *A Customer churn prediction and corrective action suggestion model for the telecommunications industry using predictive analytics* (tesis MSc). Strathmore University. https://su-plus.strathmore.edu/items/e0b0fada-f53a-4dc2-ae95-218dc83525a1
 - Chapman, P. et al. (2000). *CRISP-DM 1.0: Step-by-step data mining guide*. SPSS.
 - Ley N° 19.628 sobre Protección de la Vida Privada (Chile) y Ley N° 21.719 que la modifica.
+- Nadeau, C. y Bengio, Y. (2003). Inference for the Generalization Error. *Machine Learning*, 52, 239–281.
+- Corani, G. y Benavoli, A. (2015). A Bayesian approach for comparing cross-validated algorithms on multiple data sets. *Machine Learning*, 100, 285–304.
+- Benavoli, A., Corani, G., Demšar, J. y Zaffalon, M. (2017). Time for a change: a tutorial for comparing multiple classifiers through Bayesian analysis. *Journal of Machine Learning Research*, 18(77), 1–36.
+- Breiman, L. (1996). Bagging predictors. *Machine Learning*, 24, 123–140. · Breiman, L. (2001). Random Forests. *Machine Learning*, 45, 5–32.
+- Freund, Y. y Schapire, R. (1997). A decision-theoretic generalization of on-line learning and an application to boosting. *Journal of Computer and System Sciences*, 55(1), 119–139.
+- Wolpert, D. (1992). Stacked generalization. *Neural Networks*, 5(2), 241–259.
+- scikit-learn developers. *User Guide: Ensembles; Tuning the hyper-parameters of an estimator; Nested versus non-nested cross-validation*. https://scikit-learn.org/stable/user_guide.html
