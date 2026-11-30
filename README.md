@@ -376,7 +376,7 @@ El riesgo medio que asigna el modelo supervisado a cada segmento (0,770 · 0,406
 
 **Limitaciones**
 - Los datos son ficticios, de un solo trimestre y de otro país.
-- No hay variables de calidad del servicio ni de contactos con atención al cliente.
+- No hay variables de calidad del servicio ni de contactos con atención al cliente
 - La tasa de éxito de las campañas es un supuesto.
 
 ## 9. Estructura del proyecto
