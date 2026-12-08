@@ -1,6 +1,6 @@
 # Predicción de Abandono de Clientes — Telco Customer Churn
 
-**MLY1101 Machine Learning · Caso A · Evaluación Parcial N°3**
+**MLY1101 Machine Learning · Caso A · Evaluación Final Transversal**
 Instituto Profesional Duoc UC · Escuela de Informática y Telecomunicaciones · Sede Plaza Norte
 
 **Integrantes:** Abraham Alejandro Abanto Sánchez · Bastián Isaías Soto González · Andrés Vicente Silva Díaz
@@ -8,11 +8,19 @@ Instituto Profesional Duoc UC · Escuela de Informática y Telecomunicaciones ·
 
 Informe técnico del proyecto. Documenta el desarrollo completo, desde el problema de negocio hasta la optimización, los ensambles y la selección del modelo final, y cómo reproducirlo. Cada resultado citado aquí sale de los notebooks de `notebooks/`.
 
-> **Novedades de la EP3:** optimización de hiperparámetros con tres estrategias comparadas (§8.1–8.3), seis técnicas de ensamble (§8.4–8.5), evaluación de la capacidad de generalización (§9.1), un criterio explícito de selección del modelo final (§9.2) y la evaluación final en test frente al modelo de la EP2 (§9.3–9.4). **Modelo final: Votación suave** (Regresión Logística + Random Forest + HistGradientBoosting).
+## Resumen ejecutivo
+
+- **Problema:** el 26,5% de los clientes abandona (1.869 de 7.043). Sus cargos mensuales sumaban USD 139.131, el 30,5% de la facturación mensual.
+- **Solución:** un modelo de **votación suave** (Regresión Logística + Random Forest + HistGradientBoosting) que ordena a los clientes por riesgo, y una segmentación K-Means que orienta la oferta.
+- **Resultado en test:** detecta el **82,1%** de los abandonos (meta ≥ 80%), con 51,6% de precisión, e identifica el 84,0% del ingreso mensual en riesgo contactando al 42,2% de los clientes.
+- **Recomendación:** validar con un piloto A/B y priorizar a los clientes nuevos de fibra sin contrato.
+- **Cautela:** los datos son ficticios y la mejora del ensamble es pequeña. El intervalo de confianza del recall (77,9% a 85,8%) no asegura que siempre se supere el 80%.
 
 ---
 
 ## Índice
+
+- [Resumen ejecutivo](#resumen-ejecutivo)
 
 1. [Descripción del problema de negocio](#1-descripción-del-problema-de-negocio)
 2. [Objetivos del proyecto](#2-objetivos-del-proyecto)
@@ -48,7 +56,8 @@ Una empresa de telecomunicaciones que ofrece telefonía fija e Internet pierde c
 **Alcance acumulado:**
 - **EP1:** comprensión del negocio, EDA y preparación de los datos.
 - **EP2:** dos modelos supervisados (Regresión Logística y Random Forest), segmentación K-Means y evaluación con KPIs de negocio.
-- **EP3 (esta entrega):** optimización de hiperparámetros, técnicas de ensamble, evaluación de la capacidad de generalización y selección justificada de la solución óptima, comparada con el modelo de la EP2.
+- **EP3:** optimización de hiperparámetros, técnicas de ensamble, evaluación de la capacidad de generalización y selección justificada de la solución óptima, comparada con el modelo de la EP2.
+- **EFT (esta entrega):** integración y síntesis del proyecto completo.
 
 ## 2. Objetivos del proyecto
 
@@ -119,7 +128,7 @@ Cita de IBM: *"a fictional telco company that provided home phone and Internet s
 
 | Herramienta | Uso en el proyecto |
 |---|---|
-| **Git / GitHub** | Control de versiones del repositorio del equipo. Cada integrante trabaja en su parte y sube sus cambios con *commits* identificados, y el historial deja registro de quién hizo qué. Repositorio: *https://github.com/Abraham1439/Telco (rama `EP3` para esta entrega)* |
+| **Git / GitHub** | Control de versiones del repositorio del equipo. Cada integrante trabaja en su parte y sube sus cambios con *commits* identificados, y el historial deja registro de quién hizo qué. Repositorio: *https://github.com/Abraham1439/Telco (rama `main`)* |
 | **Jupyter Notebook** | Entorno reproducible: el código, los resultados y su explicación quedan juntos y cualquiera puede volver a ejecutarlos. |
 | **Python** (pandas, scikit-learn, SciPy, matplotlib) | Manipulación de datos, pruebas estadísticas, modelos y gráficos. |
 
@@ -240,7 +249,7 @@ Hay un gráfico por variable, con la tasa de churn de cada categoría, el númer
 - **Búsqueda de hiperparámetros** con validación cruzada estratificada de 5 particiones (`cv_busqueda`), **solo sobre train**, maximizando el **PR-AUC**.
   - Cambio respecto a la EP2: allí se optimizaba el F1 con umbral 0,5, pero después el umbral se ajustaba aparte. Es más coherente optimizar una métrica que no depende del umbral y fijar el umbral después con la regla de negocio.
 - **Comparación de modelos** con otra validación cruzada, de 5 particiones × 3 repeticiones (`cv_eval`, con otra semilla). Así los modelos no se evalúan en las mismas particiones donde se eligieron sus hiperparámetros, y los 15 resultados pareados permiten probar si una diferencia es real.
-- **El test se usa una sola vez**, al final, después de elegir el modelo y el umbral.
+- **El test no se usa para elegir** el modelo ni el umbral de la EP3: se evalúa al final. Es el mismo conjunto de prueba de la EP2, por lo que sus resultados ya se conocían.
 
 ## 7. Desarrollo de los modelos de aprendizaje automático
 
@@ -617,6 +626,8 @@ El modelo concentra los contactos donde está el problema. En los segmentos de b
 7. **Reunir más historia de clientes:** los ensambles siguen mejorando con más datos.
 
 **Limitaciones**
+- El conjunto de prueba es el mismo de la EP2, así que no es una muestra completamente nueva. Conviene confirmar los resultados con datos nuevos en el piloto.
+- El intervalo de confianza 95% del recall (77,9% a 85,8%) incluye valores bajo la meta del 80%.
 - La mejora del ensamble es **pequeña** (≈ 0,01 de PR-AUC en validación y 0,024 en test). Con una exigencia de relevancia mayor (ROPE de 0,01), la Regresión Logística sería suficiente.
 - Las probabilidades están sobreestimadas por el balanceo de clases. Sirven para ordenar a los clientes, pero no como probabilidades literales sin calibrarlas antes.
 - Los supuestos del beneficio (costo del contacto, tasa de éxito y permanencia) no vienen de los datos.
@@ -659,10 +670,9 @@ Telco/
 Requisitos: Python 3.11 o superior.
 
 ```bash
-# 1. Clonar el repositorio, cambiar a la rama de la EP3 y entrar a la carpeta
+# 1. Clonar el repositorio, entrar a la carpeta
 git clone https://github.com/Abraham1439/Telco
 cd Telco
-git checkout EP3
 
 # 2. (Recomendado) crear un entorno virtual
 python -m venv .venv
